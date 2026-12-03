@@ -1,18 +1,39 @@
 "use client";
 
 import React, { useState } from "react";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-const supabaseUrl =
-  process.env.NEXT_PUBLIC_SUPABASE_URL ||
-  "https://mwgdbzucktdutcitowqw.supabase.co";
+const DEFAULT_URL = "https://mwgdbzucktdutcitowqw.supabase.co";
+const PLACEHOLDER_KEY = "ใส่_API_KEY_ตัวจริงจาก_SUPABASE";
 
-const supabaseKey =
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  "ใส่_API_KEY_ตัวจริงจาก_SUPABASE";
+function toAsciiClean(val: string): string {
+  return val.replace(/[^\x20-\x7E]/g, "").trim();
+}
 
-const supabase = createClient(supabaseUrl, supabaseKey);
+function getSupabase(): { client: SupabaseClient | null; err: string | null } {
+  const url = toAsciiClean(process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_URL);
+  const key = toAsciiClean(
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      PLACEHOLDER_KEY
+  );
+
+  if (!url || !key || key === PLACEHOLDER_KEY) {
+    return {
+      client: null,
+      err: "กรุณาแทนที่คำว่า ใส่_API_KEY_ตัวจริงจาก_SUPABASE ด้วย API Key จริงจากหน้า Supabase",
+    };
+  }
+
+  try {
+    return { client: createClient(url, key), err: null };
+  } catch (e) {
+    return {
+      client: null,
+      err: e instanceof Error ? e.message : "ค่าเชื่อมต่อ Supabase ไม่ถูกต้อง",
+    };
+  }
+}
 
 interface TransactionItem {
   id: string;
@@ -54,6 +75,12 @@ export default function Page() {
 
     if (!cleanUsername || !cleanPassword) {
       setErrorMsg("กรุณากรอกชื่อผู้ใช้และรหัสผ่าน");
+      return;
+    }
+
+    const { client: supabase, err: initErr } = getSupabase();
+    if (!supabase || initErr) {
+      setErrorMsg(initErr || "ไม่สามารถสร้างการเชื่อมต่อ Supabase ได้");
       return;
     }
 
@@ -108,6 +135,8 @@ export default function Page() {
       }
 
       setLoggedInUser(String(data.username));
+    } catch (e) {
+      setErrorMsg(e instanceof Error ? e.message : "เกิดข้อผิดพลาดในการเชื่อมต่อ");
     } finally {
       setLoading(false);
     }
