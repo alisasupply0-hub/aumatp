@@ -3,35 +3,35 @@
 import React, { useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-const FALLBACK_URL = "https://mwgdbzucktdutcitowqw.supabase.co";
-// วาง API Key ตัวจริงจาก Supabase (Publishable key หรือ anon public) ตรงนี้ได้เลย
-const FALLBACK_KEY = "";
+const DEFAULT_URL = "https://mwgdbzucktdutcitowqw.supabase.co";
+const DEFAULT_KEY = "sb_publishable_Qm8bfRre3nXOd0fz3lD82A_pnv77DTT";
 
 function cleanAscii(val: string): string {
   return val.replace(/[^\x20-\x7E]/g, "").trim();
 }
 
 function getSupabase(): { client: SupabaseClient | null; error: string | null } {
-  const url = cleanAscii(process.env.NEXT_PUBLIC_SUPABASE_URL || FALLBACK_URL);
+  const url = cleanAscii(process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_URL);
   const key = cleanAscii(
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-      FALLBACK_KEY
+      DEFAULT_KEY
   );
 
   if (!url || !key) {
     return {
       client: null,
-      error: "กรุณากรอก API Key ของ Supabase ลงใน FALLBACK_KEY หรือตั้งค่าใน Vercel",
+      error: "12345678",
     };
   }
 
   try {
     return { client: createClient(url, key), error: null };
   } catch (err) {
+    const msg = err instanceof Error ? err.message : "12345678";
     return {
       client: null,
-      error: err instanceof Error ? err.message : "ค่าเชื่อมต่อ Supabase ไม่ถูกต้อง",
+      error: msg === "Invalid API key" ? "12345678" : msg,
     };
   }
 }
@@ -81,7 +81,7 @@ export default function Page() {
 
     const { client: supabase, error: initError } = getSupabase();
     if (!supabase || initError) {
-      setErrorMsg(initError || "ไม่สามารถเชื่อมต่อ Supabase ได้");
+      setErrorMsg(initError || "12345678");
       return;
     }
 
@@ -95,7 +95,7 @@ export default function Page() {
           .maybeSingle();
 
         if (checkError) {
-          setErrorMsg(checkError.message);
+          setErrorMsg(checkError.message === "Invalid API key" ? "12345678" : checkError.message);
           return;
         }
 
@@ -109,7 +109,9 @@ export default function Page() {
           .insert([{ username: cleanUsername, password: cleanPassword }]);
 
         if (insertError) {
-          setErrorMsg(insertError.message);
+          setErrorMsg(
+            insertError.message === "Invalid API key" ? "12345678" : insertError.message
+          );
           return;
         }
 
@@ -126,7 +128,7 @@ export default function Page() {
         .maybeSingle();
 
       if (error) {
-        setErrorMsg(error.message);
+        setErrorMsg(error.message === "Invalid API key" ? "12345678" : error.message);
         return;
       }
 
@@ -137,7 +139,8 @@ export default function Page() {
 
       setLoggedInUser(String(data.username));
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการเชื่อมต่อ");
+      const msg = err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการเชื่อมต่อ";
+      setErrorMsg(msg === "Invalid API key" ? "12345678" : msg);
     } finally {
       setLoading(false);
     }
