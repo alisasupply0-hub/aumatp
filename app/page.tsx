@@ -10,7 +10,7 @@ const supabaseUrl =
 const supabaseKey =
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  "sb_publishable_Qm8bfRre3nX0d0fz3lD82A_pnv77DTT";
+  "ใส่_API_KEY_ตัวจริงจาก_SUPABASE";
 
 const supabase = createClient(supabaseUrl, supabaseKey);
 
@@ -87,26 +87,27 @@ export default function Page() {
 
         setInfoMsg("สมัครสมาชิกสำเร็จ สามารถเข้าสู่ระบบได้เลย");
         setIsRegisterMode(false);
-      } else {
-        const { data, error } = await supabase
-          .from("tabluser")
-          .select("id, username, password")
-          .eq("username", cleanUsername)
-          .eq("password", cleanPassword)
-          .maybeSingle();
-
-        if (error) {
-          setErrorMsg(error.message);
-          return;
-        }
-
-        if (!data) {
-          setErrorMsg("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง");
-          return;
-        }
-
-        setLoggedInUser(String(data.username));
+        return;
       }
+
+      const { data, error } = await supabase
+        .from("tabluser")
+        .select("id, username, password")
+        .eq("username", cleanUsername)
+        .eq("password", cleanPassword)
+        .maybeSingle();
+
+      if (error) {
+        setErrorMsg(error.message);
+        return;
+      }
+
+      if (!data) {
+        setErrorMsg("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง");
+        return;
+      }
+
+      setLoggedInUser(String(data.username));
     } finally {
       setLoading(false);
     }
