@@ -3,14 +3,18 @@
 import React, { useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 
-const supabaseUrl =
+const rawUrl =
   process.env.NEXT_PUBLIC_SUPABASE_URL ||
   "https://mwgdbzucktdutcitowqw.supabase.co";
 
-const supabaseKey =
+const rawKey =
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
   "ใส่_API_KEY_ตัวจริงจาก_SUPABASE";
+
+// ลบช่องว่างและอักขระนอกเหนือจาก ISO-8859-1 ออกอัตโนมัติ
+const supabaseUrl = rawUrl.replace(/[^\x20-\x7E]/g, "").trim();
+const supabaseKey = rawKey.replace(/[^\x20-\x7E]/g, "").trim();
 
 const supabase = createClient(supabaseUrl, supabaseKey);
 
@@ -108,6 +112,8 @@ export default function Page() {
       }
 
       setLoggedInUser(String(data.username));
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการเชื่อมต่อ");
     } finally {
       setLoading(false);
     }
