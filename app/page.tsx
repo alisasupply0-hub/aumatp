@@ -1,13 +1,16 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+import React, { useState } from "react";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+const supabaseKey =
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+  "";
 
 const supabase: SupabaseClient | null =
-  supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
+  supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
 
 interface TransactionItem {
   id: string;
@@ -25,85 +28,87 @@ const INITIAL_TRANSACTIONS: TransactionItem[] = [
 ];
 
 export default function Page() {
-  const [checkingSession, setCheckingSession] = useState<boolean>(true);
-  const [user, setUser] = useState<User | null>(null);
-  const [demoLoggedIn, setDemoLoggedIn] = useState<boolean>(false);
-  const [demoEmail, setDemoEmail] = useState<string>("");
+  const [loggedInUser, setLoggedInUser] = useState<string | null>(null);
 
-  // Login / Register state
   const [isRegisterMode, setIsRegisterMode] = useState<boolean>(false);
-  const [email, setEmail] = useState<string>("");
+  const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [infoMsg, setInfoMsg] = useState<string>("");
 
-  // Expense Tracker state
   const [transactions, setTransactions] = useState<TransactionItem[]>(INITIAL_TRANSACTIONS);
   const [totalBalance, setTotalBalance] = useState<number>(500);
   const [incomeTotal, setIncomeTotal] = useState<number>(3500);
   const [expenseTotal, setExpenseTotal] = useState<number>(3192);
 
-  useEffect(() => {
-    if (!supabase) {
-      setCheckingSession(false);
-      return;
-    }
-
-    supabase.auth.getSession().then(({ data }) => {
-      setUser(data.session?.user ?? null);
-      setCheckingSession(false);
-    });
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-      setCheckingSession(false);
-    });
-
-    return () => {
-      listener.subscription.unsubscribe();
-    };
-  }, []);
-
-  const handleAuthSubmit = async (e: React.FormEvent) => {
+  const handleAuthSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMsg("");
     setInfoMsg("");
 
-    if (!email.trim() || !password.trim()) {
-      setErrorMsg("กรุณากรอกอีเมลและรหัสผ่าน");
+    const cleanUsername = username.trim();
+    const cleanPassword = password.trim();
+
+    if (!cleanUsername || !cleanPassword) {
+      setErrorMsg("กรุณากรอกชื่อผู้ใช้และรหัสผ่าน");
       return;
     }
 
     if (!supabase) {
-      setErrorMsg("ยังไม่ได้ตั้งค่า NEXT_PUBLIC_SUPABASE_URL หรือ ANON_KEY");
+      setErrorMsg("ยังไม่ได้ตั้งค่า NEXT_PUBLIC_SUPABASE_URL หรือ Key ใน .env.local");
       return;
     }
 
     setLoading(true);
     try {
       if (isRegisterMode) {
-        const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
-        });
+        const { data: existing, error: checkError } = await supabase
+          .from("tabluser")
+          .select("id")
+          .eq("username", cleanUsername)
+          .maybeSingle();
+
+        if (checkError) {
+          setErrorMsg(checkError.message);
+          return;
+        }
+
+        if (existing) {
+          setErrorMsg("มีชื่อผู้ใช้นี้ในระบบแล้ว");
+          return;
+        }
+
+        const { error: insertError } = await supabase
+          .from("tabluser")
+          .insert([{ username: cleanUsername, password: cleanPassword }]);
+
+        if (insertError) {
+          setErrorMsg(insertError.message);
+          return;
+        }
+
+        setInfoMsg("สมัครสมาชิกสำเร็จ สามารถเข้าสู่ระบบได้เลย");
+        setIsRegisterMode(false);
+      } else {
+        const { data, error } = await supabase
+          .from("tabluser")
+          .select("id, username, password")
+          .eq("username", cleanUsername)
+          .eq("password", cleanPassword)
+          .maybeSingle();
+
         if (error) {
           setErrorMsg(error.message);
-        } else if (data.session?.user) {
-          setUser(data.session.user);
-        } else {
-          setInfoMsg("สมัครสมาชิกสำเร็จ กรุณายืนยันอีเมลก่อนเข้าสู่ระบบ");
+          return;
         }
-      } else {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        });
-        if (error) {
-          setErrorMsg("อีเมลหรือรหัสผ่านไม่ถูกต้อง");
-        } else {
-          setUser(data.user);
+
+        if (!data) {
+          setErrorMsg("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง");
+          return;
         }
+
+        setLoggedInUser(String(data.username));
       }
     } finally {
       setLoading(false);
@@ -112,16 +117,11 @@ export default function Page() {
 
   const handleDemoLogin = () => {
     setErrorMsg("");
-    setDemoEmail(email.trim() || "user@example.com");
-    setDemoLoggedIn(true);
+    setLoggedInUser(username.trim() || "aum");
   };
 
-  const handleLogout = async () => {
-    if (supabase && user) {
-      await supabase.auth.signOut();
-    }
-    setUser(null);
-    setDemoLoggedIn(false);
+  const handleLogout = () => {
+    setLoggedInUser(null);
     setPassword("");
   };
 
@@ -147,24 +147,12 @@ export default function Page() {
     ]);
   };
 
-  const isAuthenticated = Boolean(user || demoLoggedIn);
-  const displayUserLabel = user?.email || demoEmail || "Expense Tracker!";
-
-  if (checkingSession) {
-    return (
-      <div className="min-h-screen bg-[#160A0A] text-white flex items-center justify-center text-sm">
-        กำลังตรวจสอบสถานะการเข้าสู่ระบบ...
-      </div>
-    );
-  }
-
-  // หน้าล็อกอิน (เปิดขึ้นมาก่อนเสมอเมื่อยังไม่ล็อกอิน)
-  if (!isAuthenticated) {
+  if (!loggedInUser) {
     return (
       <div className="min-h-screen bg-[#160A0A] text-white flex items-center justify-center p-4">
         <div className="w-full max-w-[390px] rounded-[36px] bg-[#221113] border border-white/10 p-7 shadow-2xl">
           <div className="flex flex-col items-center text-center mb-6">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#FF7B7B] to-[#E05260] flex items-center justify-center text-2xl font-extrabold text-[#1A0B0C] shadow-lg mb-3">
+            <div className="w-14 h-14 rounded-2xl bg-[#FF7B7B] flex items-center justify-center text-2xl font-extrabold text-[#1A0B0C] shadow-lg mb-3">
               $
             </div>
             <h1 className="text-xl font-bold tracking-tight">
@@ -177,12 +165,12 @@ export default function Page() {
 
           <form onSubmit={handleAuthSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs text-white/75 mb-1.5">อีเมล</label>
+              <label className="block text-xs text-white/75 mb-1.5">ชื่อผู้ใช้</label>
               <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@example.com"
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="aum"
                 className="w-full rounded-2xl bg-[#14090A] border border-white/15 px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none focus:border-[#FF7B7B]"
               />
             </div>
@@ -213,7 +201,7 @@ export default function Page() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#FF7B7B] to-[#F26370] text-[#1A0B0C] font-bold text-sm shadow-lg hover:opacity-95 transition disabled:opacity-50 cursor-pointer"
+              className="w-full py-3.5 rounded-2xl bg-[#FF7B7B] hover:bg-[#F26370] text-[#1A0B0C] font-bold text-sm shadow-lg transition disabled:opacity-50 cursor-pointer"
             >
               {loading
                 ? "กำลังดำเนินการ..."
@@ -250,18 +238,16 @@ export default function Page() {
     );
   }
 
-  // หน้าแอปหลัก (แสดงหลังล็อกอินสำเร็จ)
   return (
     <div className="min-h-screen bg-[#160A0A] text-white flex justify-center py-6 px-4">
       <div className="w-full max-w-[390px] rounded-[36px] bg-[#1E0F10] border border-white/10 p-5 shadow-2xl h-fit">
-        {/* Header */}
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white/80 font-bold">
-              {displayUserLabel.charAt(0).toUpperCase()}
+              {loggedInUser.charAt(0).toUpperCase()}
             </div>
             <div>
-              <p className="text-xs text-white/60 truncate max-w-[180px]">{displayUserLabel}</p>
+              <p className="text-xs text-white/60 truncate max-w-[180px]">{loggedInUser}</p>
               <h1 className="text-base font-bold leading-tight">Expense Tracker!</h1>
             </div>
           </div>
@@ -275,8 +261,7 @@ export default function Page() {
           </button>
         </div>
 
-        {/* Balance Card */}
-        <div className="rounded-3xl bg-gradient-to-br from-[#FF8686] to-[#F0646E] p-5 text-[#1B0B0C] shadow-lg mb-5">
+        <div className="rounded-3xl bg-[#F0646E] p-5 text-[#1B0B0C] shadow-lg mb-5">
           <p className="text-xs font-semibold text-center opacity-85">Total Balance</p>
           <p className="text-3xl font-extrabold text-center mt-1">
             ${totalBalance.toFixed(2)}
@@ -313,7 +298,6 @@ export default function Page() {
           </div>
         </div>
 
-        {/* Recent Transactions */}
         <div>
           <h2 className="text-sm font-bold mb-3">Recent Transactions</h2>
           <div className="space-y-2.5">
