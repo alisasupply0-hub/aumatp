@@ -1,16 +1,18 @@
 "use client";
 
 import React, { useState } from "react";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@supabase/supabase-js";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+const supabaseUrl =
+  process.env.NEXT_PUBLIC_SUPABASE_URL ||
+  "https://mwgdbzucktdutcitowqw.supabase.co";
+
 const supabaseKey =
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  "";
+  "sb_publishable_Qm8bfRre3nX0d0fz3lD82A_pnv77DTT";
 
-const supabase: SupabaseClient | null =
-  supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
+const supabase = createClient(supabaseUrl, supabaseKey);
 
 interface TransactionItem {
   id: string;
@@ -52,11 +54,6 @@ export default function Page() {
 
     if (!cleanUsername || !cleanPassword) {
       setErrorMsg("กรุณากรอกชื่อผู้ใช้และรหัสผ่าน");
-      return;
-    }
-
-    if (!supabase) {
-      setErrorMsg("ยังไม่ได้ตั้งค่า NEXT_PUBLIC_SUPABASE_URL หรือ Key ใน .env.local");
       return;
     }
 
