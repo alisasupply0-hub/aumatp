@@ -3,24 +3,26 @@
 import React, { useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-const DEFAULT_URL = "https://mwgdbzucktdutcitowqw.supabase.co";
-const DEFAULT_KEY =
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  "";
+const FALLBACK_URL = "https://mwgdbzucktdutcitowqw.supabase.co";
+// วาง API Key ตัวจริงจาก Supabase (Publishable key หรือ anon public) ตรงนี้ได้เลย
+const FALLBACK_KEY = "";
 
 function cleanAscii(val: string): string {
   return val.replace(/[^\x20-\x7E]/g, "").trim();
 }
 
 function getSupabase(): { client: SupabaseClient | null; error: string | null } {
-  const url = cleanAscii(process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_URL);
-  const key = cleanAscii(DEFAULT_KEY);
+  const url = cleanAscii(process.env.NEXT_PUBLIC_SUPABASE_URL || FALLBACK_URL);
+  const key = cleanAscii(
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      FALLBACK_KEY
+  );
 
   if (!url || !key) {
     return {
       client: null,
-      error: "ยังไม่ได้ตั้งค่า API Key ของ Supabase (ตั้งค่าใน .env.local หรือ Vercel Environment Variables)",
+      error: "กรุณากรอก API Key ของ Supabase ลงใน FALLBACK_KEY หรือตั้งค่าใน Vercel",
     };
   }
 
