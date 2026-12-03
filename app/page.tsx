@@ -4,33 +4,32 @@ import React, { useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 const DEFAULT_URL = "https://mwgdbzucktdutcitowqw.supabase.co";
-const PLACEHOLDER_KEY = "ใส่_API_KEY_ตัวจริงจาก_SUPABASE";
+const DEFAULT_KEY =
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+  "";
 
-function toAsciiClean(val: string): string {
+function cleanAscii(val: string): string {
   return val.replace(/[^\x20-\x7E]/g, "").trim();
 }
 
-function getSupabase(): { client: SupabaseClient | null; err: string | null } {
-  const url = toAsciiClean(process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_URL);
-  const key = toAsciiClean(
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-      PLACEHOLDER_KEY
-  );
+function getSupabase(): { client: SupabaseClient | null; error: string | null } {
+  const url = cleanAscii(process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_URL);
+  const key = cleanAscii(DEFAULT_KEY);
 
-  if (!url || !key || key === PLACEHOLDER_KEY) {
+  if (!url || !key) {
     return {
       client: null,
-      err: "กรุณาแทนที่คำว่า ใส่_API_KEY_ตัวจริงจาก_SUPABASE ด้วย API Key จริงจากหน้า Supabase",
+      error: "ยังไม่ได้ตั้งค่า API Key ของ Supabase (ตั้งค่าใน .env.local หรือ Vercel Environment Variables)",
     };
   }
 
   try {
-    return { client: createClient(url, key), err: null };
-  } catch (e) {
+    return { client: createClient(url, key), error: null };
+  } catch (err) {
     return {
       client: null,
-      err: e instanceof Error ? e.message : "ค่าเชื่อมต่อ Supabase ไม่ถูกต้อง",
+      error: err instanceof Error ? err.message : "ค่าเชื่อมต่อ Supabase ไม่ถูกต้อง",
     };
   }
 }
@@ -78,9 +77,9 @@ export default function Page() {
       return;
     }
 
-    const { client: supabase, err: initErr } = getSupabase();
-    if (!supabase || initErr) {
-      setErrorMsg(initErr || "ไม่สามารถสร้างการเชื่อมต่อ Supabase ได้");
+    const { client: supabase, error: initError } = getSupabase();
+    if (!supabase || initError) {
+      setErrorMsg(initError || "ไม่สามารถเชื่อมต่อ Supabase ได้");
       return;
     }
 
@@ -135,8 +134,8 @@ export default function Page() {
       }
 
       setLoggedInUser(String(data.username));
-    } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : "เกิดข้อผิดพลาดในการเชื่อมต่อ");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการเชื่อมต่อ");
     } finally {
       setLoading(false);
     }
@@ -208,7 +207,7 @@ export default function Page() {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="123456"
+                placeholder="12345678"
                 className="w-full rounded-2xl bg-[#14090A] border border-white/15 px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none focus:border-[#FF7B7B]"
               />
             </div>
